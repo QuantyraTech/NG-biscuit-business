@@ -106,7 +106,7 @@
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 id="brandTitleHeader" class="font-serif-brand text-2xl md:text-3xl font-bold text-[#3B2820]">My Biscuit Business</h2>
-          <p class="text-sm text-[#7A6254]">Overview of your sales, material costs, profit, and stock.</p>
+          <p class="text-sm text-[#7A6254]">Overview of your sales, material costs, profit, pending orders, and stock.</p>
         </div>
         <div class="flex flex-wrap gap-2">
           <button onclick="exportToPDF()" class="btn-secondary px-4 py-2 rounded-xl text-sm font-semibold flex items-center gap-2">
@@ -127,7 +127,7 @@
         <div class="card p-5">
           <p class="text-xs font-semibold uppercase tracking-wide text-[#8C705F]">Total Sales</p>
           <p id="statTotalSales" class="text-2xl font-bold mt-1 text-emerald-700">RM 0.00</p>
-          <p class="text-xs text-[#8C705F] mt-1">Delivered · Paid</p>
+          <p id="statSalesBreakdown" class="text-xs text-[#8C705F] mt-1">Delivered: RM 0.00 · Unfulfilled: RM 0.00</p>
         </div>
         <div class="card p-5">
           <p class="text-xs font-semibold uppercase tracking-wide text-[#8C705F]">Material Costs</p>
@@ -137,7 +137,7 @@
         <div class="card p-5">
           <p class="text-xs font-semibold uppercase tracking-wide text-[#8C705F]">Net Profit</p>
           <p id="statNetProfit" class="text-2xl font-bold mt-1 text-[#8B4513]">RM 0.00</p>
-          <p class="text-xs text-[#8C705F] mt-1">Sales − Costs</p>
+          <p class="text-xs text-[#8C705F] mt-1">Delivered Sales − Costs</p>
         </div>
         <div class="card p-5">
           <p class="text-xs font-semibold uppercase tracking-wide text-[#8C705F]">Current Stock</p>
@@ -146,9 +146,26 @@
         </div>
       </div>
 
+      <!-- Unprepared & Undelivered Orders Box -->
+      <div class="card p-5 border-amber-200">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+          <div>
+            <h3 class="font-bold text-base text-[#3B2820]">Unprepared &amp; Undelivered Orders</h3>
+            <p class="text-xs text-[#7A6254]">Orders still in <strong>Pending</strong> (not yet prepared) or <strong>Prepared</strong> (not yet delivered).</p>
+          </div>
+          <div class="flex items-center gap-3">
+            <span id="unfulfilledSummaryBadge" class="px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800">0 orders · RM 0.00</span>
+            <button onclick="switchTab('orders')" class="text-xs font-semibold text-[#8B4513] hover:underline">Manage orders</button>
+          </div>
+        </div>
+        <div id="unfulfilledOrdersList" class="space-y-2.5 text-sm text-[#7A6254]">
+          <p class="text-center py-6 text-[#9E8778]">No unprepared or undelivered orders right now.</p>
+        </div>
+      </div>
+
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div class="card p-5 lg:col-span-2">
-          <h3 class="font-bold text-base mb-4">Sales vs Material Costs vs Net Profit</h3>
+          <h3 class="font-bold text-base mb-4">Total Sales vs Material Costs vs Net Profit</h3>
           <div class="h-64">
             <canvas id="summaryChart"></canvas>
           </div>
@@ -170,7 +187,7 @@
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 class="font-serif-brand text-2xl font-bold">Orders</h2>
-          <p class="text-sm text-[#7A6254]">Delivered orders automatically count as <strong>Paid</strong> and deduct stock once.</p>
+          <p class="text-sm text-[#7A6254]">All orders count toward Total Sales. Delivered orders automatically count as <strong>Paid</strong> and deduct stock once.</p>
         </div>
         <button onclick="openOrderModal()" class="btn-primary px-4 py-2.5 rounded-xl text-sm font-semibold">+ New Order</button>
       </div>
@@ -197,7 +214,7 @@
     <!-- BISCUITS & PRICES -->
     <section id="tab-biscuits" class="hidden space-y-6">
       <div>
-        <h2 class="font-serif-brand text-2xl font-bold">Biscuits & Prices</h2>
+        <h2 class="font-serif-brand text-2xl font-bold">Biscuits &amp; Prices</h2>
         <p class="text-sm text-[#7A6254]">Add each type of biscuit and its selling price per unit.</p>
       </div>
 
@@ -233,7 +250,7 @@
     <section id="tab-materials" class="hidden space-y-6">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 class="font-serif-brand text-2xl font-bold">Materials & Costs</h2>
+          <h2 class="font-serif-brand text-2xl font-bold">Materials &amp; Costs</h2>
           <p class="text-sm text-[#7A6254]">Record ingredient and packaging costs. Total cost auto-calculates from quantity × cost per unit.</p>
         </div>
         <div class="card px-5 py-3 bg-[#F6EFE6] border-[#D9C7B4]">
@@ -300,7 +317,7 @@
     <!-- STOCK & PRODUCTION -->
     <section id="tab-stock" class="hidden space-y-6">
       <div>
-        <h2 class="font-serif-brand text-2xl font-bold">Stock & Daily Production</h2>
+        <h2 class="font-serif-brand text-2xl font-bold">Stock &amp; Daily Production</h2>
         <p class="text-sm text-[#7A6254]">Log how many biscuits you make each day. Stock automatically deducts when an order is <strong>Prepared</strong> or <strong>Delivered</strong>.</p>
       </div>
 
@@ -411,7 +428,7 @@
   <div id="settingsModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-4 z-50 no-print">
     <div class="card w-full max-w-xl max-h-[90vh] overflow-y-auto p-6 space-y-4">
       <div class="flex items-center justify-between">
-        <h3 class="font-serif-brand text-xl font-bold">Business & Receipt Settings</h3>
+        <h3 class="font-serif-brand text-xl font-bold">Business &amp; Receipt Settings</h3>
         <button onclick="closeSettingsModal()" class="text-[#7A6254] hover:text-black text-xl">&times;</button>
       </div>
       <form id="settingsForm" class="space-y-3">
@@ -565,22 +582,57 @@
 
     function getTotals() {
       const deliveredOrders = data.orders.filter(o => o.status === 'Delivered');
-      const totalSales = deliveredOrders.reduce((s, o) => s + Number(o.total || 0), 0);
+      const unfulfilledOrders = data.orders.filter(o => o.status !== 'Delivered');
+      const deliveredSales = deliveredOrders.reduce((s, o) => s + Number(o.total || 0), 0);
+      const unfulfilledSales = unfulfilledOrders.reduce((s, o) => s + Number(o.total || 0), 0);
+      const totalSales = deliveredSales + unfulfilledSales;
       const unitsSold = deliveredOrders.reduce((s, o) => s + (o.items || []).reduce((x, i) => x + Number(i.qty || 0), 0), 0);
       const totalCosts = data.materials.reduce((s, m) => s + Number(m.total || 0), 0);
-      const netProfit = totalSales - totalCosts;
+      const netProfit = deliveredSales - totalCosts;
       const totalStock = data.biscuits.reduce((s, b) => s + getStockStats(b.id).current, 0);
-      return { totalSales, unitsSold, totalCosts, netProfit, totalStock };
+      return { totalSales, deliveredSales, unfulfilledSales, unfulfilledOrders, unitsSold, totalCosts, netProfit, totalStock };
     }
 
     function renderDashboard() {
       const t = getTotals();
       document.getElementById('statUnitsSold').textContent = t.unitsSold;
       document.getElementById('statTotalSales').textContent = fmtRM(t.totalSales);
+      document.getElementById('statSalesBreakdown').textContent = `Delivered: ${fmtRM(t.deliveredSales)} · Undelivered: ${fmtRM(t.unfulfilledSales)}`;
       document.getElementById('statTotalCosts').textContent = fmtRM(t.totalCosts);
       document.getElementById('statNetProfit').textContent = fmtRM(t.netProfit);
       document.getElementById('statNetProfit').className = 'text-2xl font-bold mt-1 ' + (t.netProfit >= 0 ? 'text-[#8B4513]' : 'text-red-600');
       document.getElementById('statCurrentStock').textContent = t.totalStock;
+
+      document.getElementById('unfulfilledSummaryBadge').textContent = `${t.unfulfilledOrders.length} ${t.unfulfilledOrders.length === 1 ? 'order' : 'orders'} · ${fmtRM(t.unfulfilledSales)}`;
+      const unfulfilledEl = document.getElementById('unfulfilledOrdersList');
+      const openOrders = [...t.unfulfilledOrders].sort((a, b) => b.date.localeCompare(a.date));
+      if (!openOrders.length) {
+        unfulfilledEl.innerHTML = '<p class="text-center py-6 text-[#9E8778]">No unprepared or undelivered orders right now.</p>';
+      } else {
+        unfulfilledEl.innerHTML = openOrders.map(o => {
+          const itemSummary = (o.items || []).map(i => `${escapeHtml(i.name)} ×${i.qty}`).join(', ');
+          const badgeClass = o.status === 'Pending'
+            ? 'bg-amber-100 text-amber-800'
+            : 'bg-sky-100 text-sky-800';
+          const statusLabel = o.status === 'Pending' ? 'Not Prepared · Not Delivered' : 'Prepared · Not Delivered';
+          return `
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl bg-[#FAF6F0]">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="font-semibold text-[#3B2820]">${escapeHtml(o.customer)}</span>
+                  <span class="text-xs text-[#8C705F]">(${escapeHtml(o.id)} · ${escapeHtml(o.date)})</span>
+                  <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${badgeClass}">${statusLabel}</span>
+                </div>
+                <p class="text-xs text-[#7A6254] mt-0.5 truncate">${itemSummary}</p>
+              </div>
+              <div class="flex items-center gap-3 shrink-0">
+                <span class="font-bold text-[#8B4513]">${fmtRM(o.total)}</span>
+                <button onclick="openOrderModal('${o.id}')" class="text-xs font-semibold text-[#8B4513] hover:underline">Update</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
 
       const recentEl = document.getElementById('recentOrdersList');
       const recent = [...data.orders].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
@@ -1101,10 +1153,12 @@
       const t = getTotals();
       const summaryRows = [
         { Metric: 'Business Name', Value: data.settings.bizName },
-        { Metric: 'Total Units Sold', Value: t.unitsSold },
-        { Metric: 'Total Sales (RM)', Value: Number(t.totalSales.toFixed(2)) },
+        { Metric: 'Total Units Sold (Delivered)', Value: t.unitsSold },
+        { Metric: 'Total Sales (All Orders, RM)', Value: Number(t.totalSales.toFixed(2)) },
+        { Metric: 'Delivered Sales (RM)', Value: Number(t.deliveredSales.toFixed(2)) },
+        { Metric: 'Undelivered Sales (RM)', Value: Number(t.unfulfilledSales.toFixed(2)) },
         { Metric: 'Total Material Costs (RM)', Value: Number(t.totalCosts.toFixed(2)) },
-        { Metric: 'Net Profit (RM)', Value: Number(t.netProfit.toFixed(2)) },
+        { Metric: 'Net Profit (Delivered Sales - Costs, RM)', Value: Number(t.netProfit.toFixed(2)) },
         { Metric: 'Current Stock (Units)', Value: t.totalStock }
       ];
       XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summaryRows), 'Summary');
@@ -1180,10 +1234,12 @@
         startY: 32,
         head: [['Metric', 'Value']],
         body: [
-          ['Total Units Sold', String(t.unitsSold)],
-          ['Total Sales', fmtRM(t.totalSales)],
+          ['Total Units Sold (Delivered)', String(t.unitsSold)],
+          ['Total Sales (All Orders)', fmtRM(t.totalSales)],
+          ['Delivered Sales', fmtRM(t.deliveredSales)],
+          ['Undelivered Sales', fmtRM(t.unfulfilledSales)],
           ['Total Material Costs', fmtRM(t.totalCosts)],
-          ['Net Profit', fmtRM(t.netProfit)],
+          ['Net Profit (Delivered Sales - Costs)', fmtRM(t.netProfit)],
           ['Current Stock (Units)', String(t.totalStock)]
         ],
         headStyles: { fillColor: [139, 69, 19] }
