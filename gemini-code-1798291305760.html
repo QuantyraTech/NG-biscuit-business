@@ -1,0 +1,1227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Biscuit Business</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.2/dist/jspdf.plugin.autotable.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Plus Jakarta Sans', sans-serif; background: #FAF6F0; color: #3B2820; }
+    .font-serif-brand { font-family: 'Playfair Display', serif; }
+    .card { background: #FFFFFF; border: 1px solid #EAE0D5; border-radius: 16px; box-shadow: 0 2px 10px rgba(59,40,32,0.04); }
+    .btn-primary { background: #8B4513; color: #FFFFFF; transition: all 0.2s; }
+    .btn-primary:hover { background: #70360E; }
+    .btn-secondary { background: #F3ECE2; color: #5A3A28; transition: all 0.2s; }
+    .btn-secondary:hover { background: #E7DCCB; }
+    .tab-btn.active { background: #8B4513; color: #FFFFFF; }
+    .receipt-paper {
+      background: #FFFDF9;
+      border: 2px dashed #C8A98A;
+      position: relative;
+    }
+    @media print {
+      body * { visibility: hidden; }
+      #receiptPrintArea, #receiptPrintArea * { visibility: visible; }
+      #receiptPrintArea {
+        position: fixed;
+        inset: 0;
+        margin: 0;
+        padding: 24px;
+        background: #FFFFFF !important;
+        box-shadow: none !important;
+        border: 2px dashed #8B4513 !important;
+        width: 100%;
+      }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col md:flex-row">
+
+  <!-- Sidebar (Desktop) -->
+  <aside class="w-full md:w-64 bg-[#3B2820] text-[#FAF6F0] flex flex-col shrink-0 no-print">
+    <div class="p-6 border-b border-white/10">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-[#D99B52] text-[#3B2820] flex items-center justify-center font-bold text-lg shadow">🍪</div>
+        <div class="min-w-0">
+          <h1 id="brandTitleSidebar" class="font-serif-brand text-lg font-bold leading-tight truncate">My Biscuit Business</h1>
+          <p id="brandTaglineSidebar" class="text-xs text-[#E5D3BE] truncate">Homemade Baked Goods</p>
+        </div>
+      </div>
+    </div>
+
+    <nav class="flex-1 p-3 flex md:flex-col gap-1 overflow-x-auto">
+      <button onclick="switchTab('dashboard')" data-tab="dashboard" class="tab-btn active flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap hover:bg-white/10">
+        <span>📊</span> Dashboard
+      </button>
+      <button onclick="switchTab('orders')" data-tab="orders" class="tab-btn flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap hover:bg-white/10">
+        <span>🧾</span> Orders
+      </button>
+      <button onclick="switchTab('biscuits')" data-tab="biscuits" class="tab-btn flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap hover:bg-white/10">
+        <span>🍪</span> Biscuits & Prices
+      </button>
+      <button onclick="switchTab('materials')" data-tab="materials" class="tab-btn flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap hover:bg-white/10">
+        <span>🧺</span> Materials & Costs
+      </button>
+      <button onclick="switchTab('stock')" data-tab="stock" class="tab-btn flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-sm font-medium whitespace-nowrap hover:bg-white/10">
+        <span>📦</span> Stock & Production
+      </button>
+    </nav>
+
+    <div class="p-3 border-t border-white/10 space-y-2 hidden md:block">
+      <button onclick="openSettingsModal()" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-sm font-medium">
+        ⚙️ Business Settings
+      </button>
+      <button onclick="exportToExcel()" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-[#D99B52] text-[#3B2820] hover:bg-[#e5aa64] text-sm font-semibold">
+        📥 Export Excel
+      </button>
+      <label class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-sm font-medium cursor-pointer">
+        📤 Import Excel
+        <input type="file" accept=".xlsx,.xls" onchange="importFromExcel(event)" class="hidden" />
+      </label>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="flex-1 p-4 md:p-8 max-w-7xl w-full mx-auto no-print">
+    <!-- Top Mobile Action Bar -->
+    <div class="flex md:hidden items-center justify-between mb-4 gap-2">
+      <button onclick="openSettingsModal()" class="btn-secondary px-3 py-2 rounded-xl text-xs font-semibold">⚙️ Settings</button>
+      <div class="flex gap-2">
+        <button onclick="exportToExcel()" class="btn-primary px-3 py-2 rounded-xl text-xs font-semibold">📥 Excel</button>
+        <label class="btn-secondary px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer">
+          📤 Import
+          <input type="file" accept=".xlsx,.xls" onchange="importFromExcel(event)" class="hidden" />
+        </label>
+      </div>
+    </div>
+
+    <!-- DASHBOARD -->
+    <section id="tab-dashboard" class="space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 id="brandTitleHeader" class="font-serif-brand text-2xl md:text-3xl font-bold text-[#3B2820]">My Biscuit Business</h2>
+          <p class="text-sm text-[#7A6254]">Overview of your sales, material costs, profit, and stock.</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button onclick="exportToPDF()" class="btn-secondary px-4 py-2 rounded-xl text-sm font-semibold flex items-center gap-2">
+            📄 Export PDF
+          </button>
+          <button onclick="exportToExcel()" class="btn-primary px-4 py-2 rounded-xl text-sm font-semibold flex items-center gap-2">
+            📊 Export Excel
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+        <div class="card p-5">
+          <p class="text-xs font-semibold uppercase tracking-wide text-[#8C705F]">Units Sold</p>
+          <p id="statUnitsSold" class="text-2xl font-bold mt-1 text-[#3B2820]">0</p>
+          <p class="text-xs text-[#8C705F] mt-1">Delivered orders</p>
+        </div>
+        <div class="card p-5">
+          <p class="text-xs font-semibold uppercase tracking-wide text-[#8C705F]">Total Sales</p>
+          <p id="statTotalSales" class="text-2xl font-bold mt-1 text-emerald-700">RM 0.00</p>
+          <p class="text-xs text-[#8C705F] mt-1">Delivered · Paid</p>
+        </div>
+        <div class="card p-5">
+          <p class="text-xs font-semibold uppercase tracking-wide text-[#8C705F]">Material Costs</p>
+          <p id="statTotalCosts" class="text-2xl font-bold mt-1 text-amber-700">RM 0.00</p>
+          <p class="text-xs text-[#8C705F] mt-1">All recorded materials</p>
+        </div>
+        <div class="card p-5">
+          <p class="text-xs font-semibold uppercase tracking-wide text-[#8C705F]">Net Profit</p>
+          <p id="statNetProfit" class="text-2xl font-bold mt-1 text-[#8B4513]">RM 0.00</p>
+          <p class="text-xs text-[#8C705F] mt-1">Sales − Costs</p>
+        </div>
+        <div class="card p-5">
+          <p class="text-xs font-semibold uppercase tracking-wide text-[#8C705F]">Current Stock</p>
+          <p id="statCurrentStock" class="text-2xl font-bold mt-1 text-[#3B2820]">0</p>
+          <p class="text-xs text-[#8C705F] mt-1">Ready units left</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="card p-5 lg:col-span-2">
+          <h3 class="font-bold text-base mb-4">Sales vs Material Costs vs Net Profit</h3>
+          <div class="h-64">
+            <canvas id="summaryChart"></canvas>
+          </div>
+        </div>
+        <div class="card p-5">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="font-bold text-base">Recent Orders</h3>
+            <button onclick="switchTab('orders')" class="text-xs font-semibold text-[#8B4513] hover:underline">View all</button>
+          </div>
+          <div id="recentOrdersList" class="space-y-3 text-sm text-[#7A6254]">
+            <p class="text-center py-8 text-[#9E8778]">No orders recorded yet.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ORDERS -->
+    <section id="tab-orders" class="hidden space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="font-serif-brand text-2xl font-bold">Orders</h2>
+          <p class="text-sm text-[#7A6254]">Delivered orders automatically count as <strong>Paid</strong> and deduct stock once.</p>
+        </div>
+        <button onclick="openOrderModal()" class="btn-primary px-4 py-2.5 rounded-xl text-sm font-semibold">+ New Order</button>
+      </div>
+
+      <div class="card overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-[#F6EFE6] text-[#5A3A28] uppercase text-xs">
+              <tr>
+                <th class="px-4 py-3">Order ID / Date</th>
+                <th class="px-4 py-3">Customer</th>
+                <th class="px-4 py-3">Biscuits</th>
+                <th class="px-4 py-3 text-right">Total (RM)</th>
+                <th class="px-4 py-3">Status</th>
+                <th class="px-4 py-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="ordersTableBody" class="divide-y divide-[#EAE0D5]"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- BISCUITS & PRICES -->
+    <section id="tab-biscuits" class="hidden space-y-6">
+      <div>
+        <h2 class="font-serif-brand text-2xl font-bold">Biscuits & Prices</h2>
+        <p class="text-sm text-[#7A6254]">Add each type of biscuit and its selling price per unit.</p>
+      </div>
+
+      <form id="biscuitForm" class="card p-5 grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
+        <div>
+          <label class="block text-xs font-semibold text-[#5A3A28] mb-1">Biscuit Name</label>
+          <input id="biscuitName" type="text" required placeholder="e.g. Chocolate Chip" class="w-full border border-[#DDD0C0] rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#8B4513]" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-[#5A3A28] mb-1">Selling Price per Unit (RM)</label>
+          <input id="biscuitPrice" type="number" step="0.01" min="0" required placeholder="0.00" class="w-full border border-[#DDD0C0] rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#8B4513]" />
+        </div>
+        <button type="submit" class="btn-primary px-4 py-2 rounded-xl text-sm font-semibold">+ Add Biscuit</button>
+      </form>
+
+      <div class="card overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-[#F6EFE6] text-[#5A3A28] uppercase text-xs">
+              <tr>
+                <th class="px-4 py-3">Biscuit Name</th>
+                <th class="px-4 py-3 text-right">Selling Price (RM)</th>
+                <th class="px-4 py-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="biscuitsTableBody" class="divide-y divide-[#EAE0D5]"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- MATERIALS & COSTS -->
+    <section id="tab-materials" class="hidden space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="font-serif-brand text-2xl font-bold">Materials & Costs</h2>
+          <p class="text-sm text-[#7A6254]">Record ingredient and packaging costs. Total cost auto-calculates from quantity × cost per unit.</p>
+        </div>
+        <div class="card px-5 py-3 bg-[#F6EFE6] border-[#D9C7B4]">
+          <p class="text-xs font-semibold uppercase text-[#7A6254]">Grand Total Material Cost</p>
+          <p id="grandTotalMaterials" class="text-xl font-bold text-[#8B4513]">RM 0.00</p>
+        </div>
+      </div>
+
+      <form id="materialForm" class="card p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-4 items-end">
+        <div class="lg:col-span-2">
+          <label class="block text-xs font-semibold text-[#5A3A28] mb-1">Material Name</label>
+          <input id="matName" type="text" required placeholder="e.g. Butter, Flour, Box" class="w-full border border-[#DDD0C0] rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#8B4513]" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-[#5A3A28] mb-1">Quantity</label>
+          <input id="matQty" type="number" step="0.01" min="0" required placeholder="0" oninput="updateMatPreview()" class="w-full border border-[#DDD0C0] rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#8B4513]" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-[#5A3A28] mb-1">Unit</label>
+          <select id="matUnit" class="w-full border border-[#DDD0C0] rounded-xl px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#8B4513]">
+            <option value="g">g</option>
+            <option value="kg">kg</option>
+            <option value="ml">ml</option>
+            <option value="L">L</option>
+            <option value="pcs">pcs</option>
+            <option value="pack">pack</option>
+            <option value="box">box</option>
+            <option value="bottle">bottle</option>
+            <option value="tray">tray</option>
+            <option value="roll">roll</option>
+            <option value="tin">tin</option>
+            <option value="set">set</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-[#5A3A28] mb-1">Cost / Unit (RM)</label>
+          <input id="matUnitCost" type="number" step="0.01" min="0" required placeholder="0.00" oninput="updateMatPreview()" class="w-full border border-[#DDD0C0] rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#8B4513]" />
+        </div>
+        <div>
+          <p class="text-[11px] text-[#7A6254] mb-1">Total: <strong id="matTotalPreview">RM 0.00</strong></p>
+          <button type="submit" class="w-full btn-primary px-4 py-2 rounded-xl text-sm font-semibold">+ Add Cost</button>
+        </div>
+      </form>
+
+      <div class="card overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-[#F6EFE6] text-[#5A3A28] uppercase text-xs">
+              <tr>
+                <th class="px-4 py-3">Date</th>
+                <th class="px-4 py-3">Material</th>
+                <th class="px-4 py-3 text-right">Qty</th>
+                <th class="px-4 py-3 text-right">Cost / Unit (RM)</th>
+                <th class="px-4 py-3 text-right">Total Cost (RM)</th>
+                <th class="px-4 py-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="materialsTableBody" class="divide-y divide-[#EAE0D5]"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- STOCK & PRODUCTION -->
+    <section id="tab-stock" class="hidden space-y-6">
+      <div>
+        <h2 class="font-serif-brand text-2xl font-bold">Stock & Daily Production</h2>
+        <p class="text-sm text-[#7A6254]">Log how many biscuits you make each day. Stock automatically deducts when an order is <strong>Prepared</strong> or <strong>Delivered</strong>.</p>
+      </div>
+
+      <div class="card overflow-hidden">
+        <div class="px-5 py-3 bg-[#F6EFE6] font-bold text-sm text-[#5A3A28]">Current Stock Overview</div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-[#FAF6F0] text-[#5A3A28] uppercase text-xs">
+              <tr>
+                <th class="px-4 py-3">Biscuit</th>
+                <th class="px-4 py-3 text-right">Total Made</th>
+                <th class="px-4 py-3 text-right">Auto-Deducted</th>
+                <th class="px-4 py-3 text-right">Current Stock</th>
+              </tr>
+            </thead>
+            <tbody id="stockOverviewBody" class="divide-y divide-[#EAE0D5]"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <form id="productionForm" class="card p-5 grid grid-cols-1 sm:grid-cols-4 gap-4 items-end">
+        <div>
+          <label class="block text-xs font-semibold text-[#5A3A28] mb-1">Date</label>
+          <input id="prodDate" type="date" required class="w-full border border-[#DDD0C0] rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#8B4513]" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-[#5A3A28] mb-1">Biscuit Type</label>
+          <select id="prodBiscuit" required class="w-full border border-[#DDD0C0] rounded-xl px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#8B4513]"></select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-[#5A3A28] mb-1">Quantity Made</label>
+          <input id="prodQty" type="number" min="1" required placeholder="0" class="w-full border border-[#DDD0C0] rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#8B4513]" />
+        </div>
+        <button type="submit" class="btn-primary px-4 py-2 rounded-xl text-sm font-semibold">+ Log Production</button>
+      </form>
+
+      <div class="card overflow-hidden">
+        <div class="px-5 py-3 bg-[#F6EFE6] font-bold text-sm text-[#5A3A28]">Daily Production Log</div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-left">
+            <thead class="bg-[#FAF6F0] text-[#5A3A28] uppercase text-xs">
+              <tr>
+                <th class="px-4 py-3">Date</th>
+                <th class="px-4 py-3">Biscuit</th>
+                <th class="px-4 py-3 text-right">Quantity Made</th>
+                <th class="px-4 py-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="productionTableBody" class="divide-y divide-[#EAE0D5]"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ORDER MODAL -->
+  <div id="orderModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-4 z-50 no-print">
+    <div class="card w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 id="orderModalTitle" class="font-serif-brand text-xl font-bold">New Order</h3>
+        <button onclick="closeOrderModal()" class="text-[#7A6254] hover:text-black text-xl">&times;</button>
+      </div>
+      <form id="orderForm" class="space-y-4">
+        <input type="hidden" id="editOrderId" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-semibold text-[#5A3A28] mb-1">Customer Name</label>
+            <input id="orderCustomer" type="text" required placeholder="Customer name" class="w-full border border-[#DDD0C0] rounded-xl px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-[#5A3A28] mb-1">Phone / WhatsApp (Optional)</label>
+            <input id="orderPhone" type="text" placeholder="e.g. 012-3456789" class="w-full border border-[#DDD0C0] rounded-xl px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-[#5A3A28] mb-1">Order Date</label>
+            <input id="orderDate" type="date" required class="w-full border border-[#DDD0C0] rounded-xl px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-[#5A3A28] mb-1">Status</label>
+            <select id="orderStatus" class="w-full border border-[#DDD0C0] rounded-xl px-3 py-2 text-sm bg-white">
+              <option value="Pending">Pending</option>
+              <option value="Prepared">Prepared (Deducts Stock)</option>
+              <option value="Delivered">Delivered · Paid (Deducts Stock)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-semibold text-[#5A3A28]">Biscuit Items</label>
+            <button type="button" onclick="addOrderItemRow()" class="text-xs font-semibold text-[#8B4513] hover:underline">+ Add Another Biscuit</button>
+          </div>
+          <div id="orderItemsContainer" class="space-y-2"></div>
+        </div>
+
+        <div class="flex items-center justify-between pt-3 border-t border-[#EAE0D5]">
+          <span class="text-sm font-semibold">Grand Total: <strong id="orderGrandTotal" class="text-lg text-[#8B4513]">RM 0.00</strong></span>
+          <div class="flex gap-2">
+            <button type="button" onclick="closeOrderModal()" class="btn-secondary px-4 py-2 rounded-xl text-sm font-semibold">Cancel</button>
+            <button type="submit" class="btn-primary px-5 py-2 rounded-xl text-sm font-semibold">Save Order</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- BUSINESS SETTINGS MODAL -->
+  <div id="settingsModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-4 z-50 no-print">
+    <div class="card w-full max-w-xl max-h-[90vh] overflow-y-auto p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-serif-brand text-xl font-bold">Business & Receipt Settings</h3>
+        <button onclick="closeSettingsModal()" class="text-[#7A6254] hover:text-black text-xl">&times;</button>
+      </div>
+      <form id="settingsForm" class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-[#5A3A28] mb-1">Business Name</label>
+          <input id="setBizName" type="text" required placeholder="e.g. Sweet Crumb Bakery" class="w-full border border-[#DDD0C0] rounded-xl px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-[#5A3A28] mb-1">Tagline</label>
+          <input id="setTagline" type="text" placeholder="e.g. Freshly Baked Homemade Biscuits" class="w-full border border-[#DDD0C0] rounded-xl px-3 py-2 text-sm" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-[#5A3A28] mb-1">Phone / WhatsApp</label>
+            <input id="setPhone" type="text" placeholder="e.g. 012-3456789" class="w-full border border-[#DDD0C0] rounded-xl px-3 py-2 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-[#5A3A28] mb-1">Email</label>
+            <input id="setEmail" type="email" placeholder="e.g. hello@mybakery.com" class="w-full border border-[#DDD0C0] rounded-xl px-3 py-2 text-sm" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-[#5A3A28] mb-1">Social Media (Instagram / Facebook)</label>
+          <input id="setSocial" type="text" placeholder="e.g. @mybiscuitshop" class="w-full border border-[#DDD0C0] rounded-xl px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-[#5A3A28] mb-1">Address / Pickup Location</label>
+          <input id="setAddress" type="text" placeholder="e.g. Jalan Mawar, Selangor" class="w-full border border-[#DDD0C0] rounded-xl px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-[#5A3A28] mb-1">Payment Details (Bank / DuitNow)</label>
+          <textarea id="setPayment" rows="2" placeholder="e.g. Maybank 1234567890 (Name) / DuitNow QR" class="w-full border border-[#DDD0C0] rounded-xl px-3 py-2 text-sm"></textarea>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-[#5A3A28] mb-1">Receipt Footer / Thank You Note</label>
+          <textarea id="setFooter" rows="2" placeholder="e.g. Thank you for supporting our homemade biscuits!" class="w-full border border-[#DDD0C0] rounded-xl px-3 py-2 text-sm"></textarea>
+        </div>
+        <div class="flex items-center justify-between pt-3 border-t border-[#EAE0D5]">
+          <button type="button" onclick="resetAllData()" class="text-xs font-semibold text-red-600 hover:underline">Reset All Data</button>
+          <div class="flex gap-2">
+            <button type="button" onclick="closeSettingsModal()" class="btn-secondary px-4 py-2 rounded-xl text-sm font-semibold">Cancel</button>
+            <button type="submit" class="btn-primary px-5 py-2 rounded-xl text-sm font-semibold">Save Settings</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- RECEIPT MODAL -->
+  <div id="receiptModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-2xl w-full max-w-md max-h-[92vh] overflow-y-auto p-5 space-y-4">
+      <div id="receiptPrintArea" class="receipt-paper rounded-xl p-6 space-y-4"></div>
+      <div class="flex flex-wrap gap-2 justify-end no-print">
+        <button onclick="copyReceiptText()" class="btn-secondary px-3 py-2 rounded-xl text-xs font-semibold">📋 Copy for WhatsApp</button>
+        <button onclick="window.print()" class="btn-primary px-4 py-2 rounded-xl text-xs font-semibold">🖨️ Print / Save PDF</button>
+        <button onclick="closeReceiptModal()" class="btn-secondary px-3 py-2 rounded-xl text-xs font-semibold">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'homemade_biscuit_biz_v1';
+    const EMPTY_DATA = {
+      settings: {
+        bizName: 'My Biscuit Business',
+        tagline: 'Homemade Baked Goods',
+        phone: '',
+        email: '',
+        social: '',
+        address: '',
+        payment: '',
+        footer: 'Thank you for your support!'
+      },
+      biscuits: [],
+      materials: [],
+      production: [],
+      orders: []
+    };
+
+    let data = loadData();
+    let chartInstance = null;
+    let activeReceiptOrderId = null;
+
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return JSON.parse(JSON.stringify(EMPTY_DATA));
+        const parsed = JSON.parse(raw);
+        return {
+          settings: { ...EMPTY_DATA.settings, ...(parsed.settings || {}) },
+          biscuits: Array.isArray(parsed.biscuits) ? parsed.biscuits : [],
+          materials: Array.isArray(parsed.materials) ? parsed.materials : [],
+          production: Array.isArray(parsed.production) ? parsed.production : [],
+          orders: Array.isArray(parsed.orders) ? parsed.orders : []
+        };
+      } catch {
+        return JSON.parse(JSON.stringify(EMPTY_DATA));
+      }
+    }
+
+    function saveData() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      renderAll();
+    }
+
+    function fmtRM(n) {
+      return 'RM ' + (Number(n) || 0).toFixed(2);
+    }
+
+    function todayISO() {
+      return new Date().toISOString().split('T')[0];
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, s => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[s]));
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll('main > section').forEach(sec => sec.classList.add('hidden'));
+      document.getElementById('tab-' + tab).classList.remove('hidden');
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.tab === tab);
+      });
+      if (tab === 'dashboard') renderChart();
+    }
+
+    function applyBranding() {
+      const name = data.settings.bizName || 'My Biscuit Business';
+      const tagline = data.settings.tagline || 'Homemade Baked Goods';
+      document.title = name;
+      document.getElementById('brandTitleSidebar').textContent = name;
+      document.getElementById('brandTaglineSidebar').textContent = tagline;
+      document.getElementById('brandTitleHeader').textContent = name;
+    }
+
+    function getStockStats(biscuitId) {
+      const made = data.production
+        .filter(p => p.biscuitId === biscuitId)
+        .reduce((sum, p) => sum + Number(p.qty || 0), 0);
+      const deducted = data.orders
+        .filter(o => o.status === 'Prepared' || o.status === 'Delivered')
+        .reduce((sum, o) => {
+          return sum + (o.items || [])
+            .filter(i => i.biscuitId === biscuitId)
+            .reduce((s, i) => s + Number(i.qty || 0), 0);
+        }, 0);
+      return { made, deducted, current: made - deducted };
+    }
+
+    function getTotals() {
+      const deliveredOrders = data.orders.filter(o => o.status === 'Delivered');
+      const totalSales = deliveredOrders.reduce((s, o) => s + Number(o.total || 0), 0);
+      const unitsSold = deliveredOrders.reduce((s, o) => s + (o.items || []).reduce((x, i) => x + Number(i.qty || 0), 0), 0);
+      const totalCosts = data.materials.reduce((s, m) => s + Number(m.total || 0), 0);
+      const netProfit = totalSales - totalCosts;
+      const totalStock = data.biscuits.reduce((s, b) => s + getStockStats(b.id).current, 0);
+      return { totalSales, unitsSold, totalCosts, netProfit, totalStock };
+    }
+
+    function renderDashboard() {
+      const t = getTotals();
+      document.getElementById('statUnitsSold').textContent = t.unitsSold;
+      document.getElementById('statTotalSales').textContent = fmtRM(t.totalSales);
+      document.getElementById('statTotalCosts').textContent = fmtRM(t.totalCosts);
+      document.getElementById('statNetProfit').textContent = fmtRM(t.netProfit);
+      document.getElementById('statNetProfit').className = 'text-2xl font-bold mt-1 ' + (t.netProfit >= 0 ? 'text-[#8B4513]' : 'text-red-600');
+      document.getElementById('statCurrentStock').textContent = t.totalStock;
+
+      const recentEl = document.getElementById('recentOrdersList');
+      const recent = [...data.orders].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 5);
+      if (!recent.length) {
+        recentEl.innerHTML = '<p class="text-center py-8 text-[#9E8778]">No orders recorded yet.</p>';
+      } else {
+        recentEl.innerHTML = recent.map(o => `
+          <div class="flex items-center justify-between p-3 rounded-xl bg-[#FAF6F0]">
+            <div class="min-w-0">
+              <p class="font-semibold text-[#3B2820] truncate">${escapeHtml(o.customer)}</p>
+              <p class="text-xs text-[#8C705F]">${escapeHtml(o.date)} · ${o.status === 'Delivered' ? 'Delivered · Paid' : o.status}</p>
+            </div>
+            <span class="font-bold text-[#8B4513] shrink-0">${fmtRM(o.total)}</span>
+          </div>
+        `).join('');
+      }
+      renderChart();
+    }
+
+    function renderChart() {
+      const ctx = document.getElementById('summaryChart');
+      if (!ctx) return;
+      const t = getTotals();
+      if (chartInstance) chartInstance.destroy();
+      chartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: ['Total Sales', 'Material Costs', 'Net Profit'],
+          datasets: [{
+            label: 'RM',
+            data: [t.totalSales, t.totalCosts, t.netProfit],
+            backgroundColor: ['#15803D', '#B45309', '#8B4513'],
+            borderRadius: 10
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: { y: { beginAtZero: true } }
+        }
+      });
+    }
+
+    // BISCUITS
+    document.getElementById('biscuitForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const name = document.getElementById('biscuitName').value.trim();
+      const price = parseFloat(document.getElementById('biscuitPrice').value) || 0;
+      if (!name) return;
+      data.biscuits.push({ id: 'b_' + Date.now(), name, price });
+      e.target.reset();
+      saveData();
+    });
+
+    function deleteBiscuit(id) {
+      if (!confirm('Delete this biscuit type?')) return;
+      data.biscuits = data.biscuits.filter(b => b.id !== id);
+      saveData();
+    }
+
+    function editBiscuitPrice(id) {
+      const b = data.biscuits.find(x => x.id === id);
+      if (!b) return;
+      const next = prompt(`Update selling price (RM) for ${b.name}:`, b.price);
+      if (next === null) return;
+      const val = parseFloat(next);
+      if (!isNaN(val) && val >= 0) {
+        b.price = val;
+        saveData();
+      }
+    }
+
+    function renderBiscuits() {
+      const body = document.getElementById('biscuitsTableBody');
+      if (!data.biscuits.length) {
+        body.innerHTML = '<tr><td colspan="3" class="px-4 py-8 text-center text-[#9E8778]">No biscuits added yet. Add your first biscuit above.</td></tr>';
+      } else {
+        body.innerHTML = data.biscuits.map(b => `
+          <tr>
+            <td class="px-4 py-3 font-medium">${escapeHtml(b.name)}</td>
+            <td class="px-4 py-3 text-right font-semibold">${fmtRM(b.price)}</td>
+            <td class="px-4 py-3 text-right space-x-2">
+              <button onclick="editBiscuitPrice('${b.id}')" class="text-xs font-semibold text-[#8B4513] hover:underline">Edit Price</button>
+              <button onclick="deleteBiscuit('${b.id}')" class="text-xs font-semibold text-red-600 hover:underline">Delete</button>
+            </td>
+          </tr>
+        `).join('');
+      }
+      const prodSel = document.getElementById('prodBiscuit');
+      prodSel.innerHTML = data.biscuits.length
+        ? data.biscuits.map(b => `<option value="${b.id}">${escapeHtml(b.name)}</option>`).join('')
+        : '<option value="">Add a biscuit first</option>';
+    }
+
+    // MATERIALS
+    function updateMatPreview() {
+      const qty = parseFloat(document.getElementById('matQty').value) || 0;
+      const uc = parseFloat(document.getElementById('matUnitCost').value) || 0;
+      document.getElementById('matTotalPreview').textContent = fmtRM(qty * uc);
+    }
+
+    document.getElementById('materialForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const name = document.getElementById('matName').value.trim();
+      const qty = parseFloat(document.getElementById('matQty').value) || 0;
+      const unit = document.getElementById('matUnit').value;
+      const unitCost = parseFloat(document.getElementById('matUnitCost').value) || 0;
+      const total = qty * unitCost;
+      data.materials.push({ id: 'm_' + Date.now(), date: todayISO(), name, qty, unit, unitCost, total });
+      e.target.reset();
+      updateMatPreview();
+      saveData();
+    });
+
+    function deleteMaterial(id) {
+      if (!confirm('Delete this material cost record?')) return;
+      data.materials = data.materials.filter(m => m.id !== id);
+      saveData();
+    }
+
+    function renderMaterials() {
+      const body = document.getElementById('materialsTableBody');
+      const grand = data.materials.reduce((s, m) => s + Number(m.total || 0), 0);
+      document.getElementById('grandTotalMaterials').textContent = fmtRM(grand);
+      if (!data.materials.length) {
+        body.innerHTML = '<tr><td colspan="6" class="px-4 py-8 text-center text-[#9E8778]">No materials recorded yet.</td></tr>';
+      } else {
+        body.innerHTML = data.materials.map(m => `
+          <tr>
+            <td class="px-4 py-3 text-xs text-[#7A6254]">${escapeHtml(m.date)}</td>
+            <td class="px-4 py-3 font-medium">${escapeHtml(m.name)}</td>
+            <td class="px-4 py-3 text-right">${m.qty} ${escapeHtml(m.unit)}</td>
+            <td class="px-4 py-3 text-right">${fmtRM(m.unitCost)}</td>
+            <td class="px-4 py-3 text-right font-semibold">${fmtRM(m.total)}</td>
+            <td class="px-4 py-3 text-right">
+              <button onclick="deleteMaterial('${m.id}')" class="text-xs font-semibold text-red-600 hover:underline">Delete</button>
+            </td>
+          </tr>
+        `).join('');
+      }
+    }
+
+    // PRODUCTION & STOCK
+    document.getElementById('productionForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const date = document.getElementById('prodDate').value || todayISO();
+      const biscuitId = document.getElementById('prodBiscuit').value;
+      const qty = parseInt(document.getElementById('prodQty').value, 10) || 0;
+      if (!biscuitId || qty <= 0) return;
+      data.production.push({ id: 'p_' + Date.now(), date, biscuitId, qty });
+      document.getElementById('prodQty').value = '';
+      saveData();
+    });
+
+    function editProductionQty(id) {
+      const p = data.production.find(x => x.id === id);
+      if (!p) return;
+      const next = prompt('Update quantity made:', p.qty);
+      if (next === null) return;
+      const val = parseInt(next, 10);
+      if (!isNaN(val) && val > 0) {
+        p.qty = val;
+        saveData();
+      }
+    }
+
+    function deleteProduction(id) {
+      if (!confirm('Delete this production record?')) return;
+      data.production = data.production.filter(p => p.id !== id);
+      saveData();
+    }
+
+    function renderStock() {
+      const ovBody = document.getElementById('stockOverviewBody');
+      if (!data.biscuits.length) {
+        ovBody.innerHTML = '<tr><td colspan="4" class="px-4 py-8 text-center text-[#9E8778]">Add biscuits first to track stock.</td></tr>';
+      } else {
+        ovBody.innerHTML = data.biscuits.map(b => {
+          const s = getStockStats(b.id);
+          return `
+            <tr>
+              <td class="px-4 py-3 font-medium">${escapeHtml(b.name)}</td>
+              <td class="px-4 py-3 text-right">${s.made}</td>
+              <td class="px-4 py-3 text-right text-amber-700">${s.deducted}</td>
+              <td class="px-4 py-3 text-right font-bold ${s.current < 0 ? 'text-red-600' : 'text-emerald-700'}">${s.current}</td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      const logBody = document.getElementById('productionTableBody');
+      if (!data.production.length) {
+        logBody.innerHTML = '<tr><td colspan="4" class="px-4 py-8 text-center text-[#9E8778]">No production logs yet.</td></tr>';
+      } else {
+        logBody.innerHTML = [...data.production].sort((a, b) => b.date.localeCompare(a.date)).map(p => {
+          const b = data.biscuits.find(x => x.id === p.biscuitId);
+          return `
+            <tr>
+              <td class="px-4 py-3 text-xs text-[#7A6254]">${escapeHtml(p.date)}</td>
+              <td class="px-4 py-3 font-medium">${escapeHtml(b ? b.name : 'Deleted Biscuit')}</td>
+              <td class="px-4 py-3 text-right font-semibold">${p.qty}</td>
+              <td class="px-4 py-3 text-right space-x-2">
+                <button onclick="editProductionQty('${p.id}')" class="text-xs font-semibold text-[#8B4513] hover:underline">Edit</button>
+                <button onclick="deleteProduction('${p.id}')" class="text-xs font-semibold text-red-600 hover:underline">Delete</button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+    }
+
+    // ORDERS
+    function openOrderModal(orderId = null) {
+      if (!data.biscuits.length) {
+        alert('Please add at least one biscuit type in "Biscuits & Prices" first.');
+        switchTab('biscuits');
+        return;
+      }
+      document.getElementById('orderModal').classList.remove('hidden');
+      document.getElementById('orderModal').classList.add('flex');
+      const container = document.getElementById('orderItemsContainer');
+      container.innerHTML = '';
+
+      if (orderId) {
+        const o = data.orders.find(x => x.id === orderId);
+        if (!o) return;
+        document.getElementById('orderModalTitle').textContent = 'Edit Order';
+        document.getElementById('editOrderId').value = o.id;
+        document.getElementById('orderCustomer').value = o.customer;
+        document.getElementById('orderPhone').value = o.phone || '';
+        document.getElementById('orderDate').value = o.date;
+        document.getElementById('orderStatus').value = o.status;
+        (o.items || []).forEach(item => addOrderItemRow(item.biscuitId, item.qty));
+      } else {
+        document.getElementById('orderModalTitle').textContent = 'New Order';
+        document.getElementById('editOrderId').value = '';
+        document.getElementById('orderForm').reset();
+        document.getElementById('orderDate').value = todayISO();
+        document.getElementById('orderStatus').value = 'Pending';
+        addOrderItemRow();
+      }
+      calcOrderGrandTotal();
+    }
+
+    function closeOrderModal() {
+      document.getElementById('orderModal').classList.add('hidden');
+      document.getElementById('orderModal').classList.remove('flex');
+    }
+
+    function addOrderItemRow(selectedId = '', qty = 1) {
+      const container = document.getElementById('orderItemsContainer');
+      const row = document.createElement('div');
+      row.className = 'flex items-center gap-2 order-item-row';
+      row.innerHTML = `
+        <select class="order-biscuit flex-1 border border-[#DDD0C0] rounded-xl px-3 py-2 text-sm bg-white" onchange="calcOrderGrandTotal()">
+          ${data.biscuits.map(b => `<option value="${b.id}" data-price="${b.price}" ${b.id === selectedId ? 'selected' : ''}>${escapeHtml(b.name)} (${fmtRM(b.price)})</option>`).join('')}
+        </select>
+        <input type="number" min="1" value="${qty}" class="order-qty w-20 border border-[#DDD0C0] rounded-xl px-3 py-2 text-sm text-center" oninput="calcOrderGrandTotal()" />
+        <span class="order-subtotal w-24 text-right text-sm font-semibold text-[#5A3A28]">RM 0.00</span>
+        <button type="button" onclick="this.parentElement.remove(); calcOrderGrandTotal();" class="text-red-500 font-bold px-1">&times;</button>
+      `;
+      container.appendChild(row);
+      calcOrderGrandTotal();
+    }
+
+    function calcOrderGrandTotal() {
+      let total = 0;
+      document.querySelectorAll('.order-item-row').forEach(row => {
+        const sel = row.querySelector('.order-biscuit');
+        const price = parseFloat(sel.options[sel.selectedIndex]?.dataset?.price || 0);
+        const qty = parseInt(row.querySelector('.order-qty').value, 10) || 0;
+        const sub = price * qty;
+        row.querySelector('.order-subtotal').textContent = fmtRM(sub);
+        total += sub;
+      });
+      document.getElementById('orderGrandTotal').textContent = fmtRM(total);
+    }
+
+    document.getElementById('orderForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const rows = document.querySelectorAll('.order-item-row');
+      if (!rows.length) {
+        alert('Please add at least one biscuit item.');
+        return;
+      }
+      const items = [];
+      let total = 0;
+      rows.forEach(row => {
+        const sel = row.querySelector('.order-biscuit');
+        const biscuitId = sel.value;
+        const b = data.biscuits.find(x => x.id === biscuitId);
+        const qty = parseInt(row.querySelector('.order-qty').value, 10) || 0;
+        if (b && qty > 0) {
+          const price = Number(b.price);
+          const subtotal = price * qty;
+          items.push({ biscuitId, name: b.name, price, qty, subtotal });
+          total += subtotal;
+        }
+      });
+
+      const editId = document.getElementById('editOrderId').value;
+      const orderObj = {
+        id: editId || ('ORD-' + String(Date.now()).slice(-6)),
+        customer: document.getElementById('orderCustomer').value.trim(),
+        phone: document.getElementById('orderPhone').value.trim(),
+        date: document.getElementById('orderDate').value || todayISO(),
+        status: document.getElementById('orderStatus').value,
+        items,
+        total
+      };
+
+      if (editId) {
+        const idx = data.orders.findIndex(o => o.id === editId);
+        if (idx !== -1) data.orders[idx] = orderObj;
+      } else {
+        data.orders.push(orderObj);
+      }
+      closeOrderModal();
+      saveData();
+    });
+
+    function updateOrderStatus(id, status) {
+      const o = data.orders.find(x => x.id === id);
+      if (o) {
+        o.status = status;
+        saveData();
+      }
+    }
+
+    function deleteOrder(id) {
+      if (!confirm('Delete this order?')) return;
+      data.orders = data.orders.filter(o => o.id !== id);
+      saveData();
+    }
+
+    function renderOrders() {
+      const body = document.getElementById('ordersTableBody');
+      if (!data.orders.length) {
+        body.innerHTML = '<tr><td colspan="6" class="px-4 py-8 text-center text-[#9E8778]">No orders yet. Click "+ New Order" to create one.</td></tr>';
+        return;
+      }
+      body.innerHTML = [...data.orders].sort((a, b) => b.date.localeCompare(a.date)).map(o => {
+        const itemSummary = (o.items || []).map(i => `${escapeHtml(i.name)} ×${i.qty}`).join(', ');
+        return `
+          <tr>
+            <td class="px-4 py-3">
+              <div class="font-semibold text-xs text-[#8B4513]">${escapeHtml(o.id)}</div>
+              <div class="text-xs text-[#7A6254]">${escapeHtml(o.date)}</div>
+            </td>
+            <td class="px-4 py-3">
+              <div class="font-medium">${escapeHtml(o.customer)}</div>
+              <div class="text-xs text-[#7A6254]">${escapeHtml(o.phone || '')}</div>
+            </td>
+            <td class="px-4 py-3 text-xs">${itemSummary}</td>
+            <td class="px-4 py-3 text-right font-bold">${fmtRM(o.total)}</td>
+            <td class="px-4 py-3">
+              <select onchange="updateOrderStatus('${o.id}', this.value)" class="border border-[#DDD0C0] rounded-lg px-2 py-1 text-xs bg-white font-semibold">
+                <option value="Pending" ${o.status === 'Pending' ? 'selected' : ''}>Pending</option>
+                <option value="Prepared" ${o.status === 'Prepared' ? 'selected' : ''}>Prepared</option>
+                <option value="Delivered" ${o.status === 'Delivered' ? 'selected' : ''}>Delivered · Paid</option>
+              </select>
+            </td>
+            <td class="px-4 py-3 text-right space-x-2 whitespace-nowrap">
+              <button onclick="openReceipt('${o.id}')" class="text-xs font-semibold text-emerald-700 hover:underline">Receipt</button>
+              <button onclick="openOrderModal('${o.id}')" class="text-xs font-semibold text-[#8B4513] hover:underline">Edit</button>
+              <button onclick="deleteOrder('${o.id}')" class="text-xs font-semibold text-red-600 hover:underline">Delete</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // RECEIPT
+    function openReceipt(orderId) {
+      const o = data.orders.find(x => x.id === orderId);
+      if (!o) return;
+      activeReceiptOrderId = orderId;
+      const s = data.settings;
+      const area = document.getElementById('receiptPrintArea');
+      area.innerHTML = `
+        <div class="text-center border-b border-dashed border-[#D9C7B4] pb-4">
+          <div class="text-2xl mb-1">🍪</div>
+          <h3 class="font-serif-brand text-xl font-bold text-[#3B2820]">${escapeHtml(s.bizName)}</h3>
+          ${s.tagline ? `<p class="text-xs text-[#7A6254]">${escapeHtml(s.tagline)}</p>` : ''}
+          <div class="text-[11px] text-[#7A6254] mt-2 space-y-0.5">
+            ${s.phone ? `<p>WhatsApp: ${escapeHtml(s.phone)}</p>` : ''}
+            ${s.email ? `<p>${escapeHtml(s.email)}</p>` : ''}
+            ${s.social ? `<p>${escapeHtml(s.social)}</p>` : ''}
+            ${s.address ? `<p>${escapeHtml(s.address)}</p>` : ''}
+          </div>
+        </div>
+        <div class="flex justify-between text-xs text-[#5A3A28]">
+          <div>
+            <p><strong>Receipt:</strong> ${escapeHtml(o.id)}</p>
+            <p><strong>Customer:</strong> ${escapeHtml(o.customer)}</p>
+            ${o.phone ? `<p><strong>Phone:</strong> ${escapeHtml(o.phone)}</p>` : ''}
+          </div>
+          <div class="text-right">
+            <p><strong>Date:</strong> ${escapeHtml(o.date)}</p>
+            <p class="mt-1 inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${o.status === 'Delivered' ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-800'}">
+              ${o.status === 'Delivered' ? 'PAID · DELIVERED' : o.status.toUpperCase()}
+            </p>
+          </div>
+        </div>
+        <table class="w-full text-xs border-t border-b border-dashed border-[#D9C7B4]">
+          <thead>
+            <tr class="text-[#7A6254]">
+              <th class="py-2 text-left">Item</th>
+              <th class="py-2 text-center">Qty</th>
+              <th class="py-2 text-right">Amount</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-[#F0E6DA]">
+            ${(o.items || []).map(i => `
+              <tr>
+                <td class="py-2">${escapeHtml(i.name)}<br><span class="text-[10px] text-[#8C705F]">${fmtRM(i.price)} each</span></td>
+                <td class="py-2 text-center">${i.qty}</td>
+                <td class="py-2 text-right font-semibold">${fmtRM(i.subtotal)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+        <div class="flex justify-between items-center text-base font-bold text-[#8B4513]">
+          <span>TOTAL</span>
+          <span>${fmtRM(o.total)}</span>
+        </div>
+        ${s.payment ? `
+          <div class="bg-[#F6EFE6] rounded-lg p-3 text-[11px] text-[#5A3A28]">
+            <p class="font-bold mb-0.5">Payment Info:</p>
+            <p class="whitespace-pre-line">${escapeHtml(s.payment)}</p>
+          </div>
+        ` : ''}
+        ${s.footer ? `<p class="text-center text-xs italic text-[#7A6254] pt-2">${escapeHtml(s.footer)}</p>` : ''}
+      `;
+      document.getElementById('receiptModal').classList.remove('hidden');
+      document.getElementById('receiptModal').classList.add('flex');
+    }
+
+    function closeReceiptModal() {
+      document.getElementById('receiptModal').classList.add('hidden');
+      document.getElementById('receiptModal').classList.remove('flex');
+    }
+
+    function copyReceiptText() {
+      const o = data.orders.find(x => x.id === activeReceiptOrderId);
+      if (!o) return;
+      const s = data.settings;
+      let txt = `🍪 *${s.bizName}*\n`;
+      if (s.tagline) txt += `${s.tagline}\n`;
+      txt += `------------------------\n`;
+      txt += `Order: ${o.id}\nDate: ${o.date}\nCustomer: ${o.customer}\n`;
+      txt += `Status: ${o.status === 'Delivered' ? 'Delivered · Paid' : o.status}\n`;
+      txt += `------------------------\n`;
+      (o.items || []).forEach(i => {
+        txt += `• ${i.name} x${i.qty} — ${fmtRM(i.subtotal)}\n`;
+      });
+      txt += `------------------------\n*TOTAL: ${fmtRM(o.total)}*\n`;
+      if (s.payment) txt += `\nPayment:\n${s.payment}\n`;
+      if (s.phone) txt += `\nWhatsApp: ${s.phone}\n`;
+      if (s.footer) txt += `\n${s.footer}`;
+
+      const ta = document.createElement('textarea');
+      ta.value = txt;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+      alert('Receipt copied! You can paste it into WhatsApp.');
+    }
+
+    // SETTINGS
+    function openSettingsModal() {
+      const s = data.settings;
+      document.getElementById('setBizName').value = s.bizName || '';
+      document.getElementById('setTagline').value = s.tagline || '';
+      document.getElementById('setPhone').value = s.phone || '';
+      document.getElementById('setEmail').value = s.email || '';
+      document.getElementById('setSocial').value = s.social || '';
+      document.getElementById('setAddress').value = s.address || '';
+      document.getElementById('setPayment').value = s.payment || '';
+      document.getElementById('setFooter').value = s.footer || '';
+      document.getElementById('settingsModal').classList.remove('hidden');
+      document.getElementById('settingsModal').classList.add('flex');
+    }
+
+    function closeSettingsModal() {
+      document.getElementById('settingsModal').classList.add('hidden');
+      document.getElementById('settingsModal').classList.remove('flex');
+    }
+
+    document.getElementById('settingsForm').addEventListener('submit', e => {
+      e.preventDefault();
+      data.settings = {
+        bizName: document.getElementById('setBizName').value.trim() || 'My Biscuit Business',
+        tagline: document.getElementById('setTagline').value.trim(),
+        phone: document.getElementById('setPhone').value.trim(),
+        email: document.getElementById('setEmail').value.trim(),
+        social: document.getElementById('setSocial').value.trim(),
+        address: document.getElementById('setAddress').value.trim(),
+        payment: document.getElementById('setPayment').value.trim(),
+        footer: document.getElementById('setFooter').value.trim()
+      };
+      closeSettingsModal();
+      saveData();
+    });
+
+    function resetAllData() {
+      if (!confirm('Reset ALL data and clear everything? This cannot be undone.')) return;
+      data = JSON.parse(JSON.stringify(EMPTY_DATA));
+      closeSettingsModal();
+      saveData();
+    }
+
+    // EXCEL EXPORT / IMPORT
+    function exportToExcel() {
+      const wb = XLSX.utils.book_new();
+      const t = getTotals();
+      const summaryRows = [
+        { Metric: 'Business Name', Value: data.settings.bizName },
+        { Metric: 'Total Units Sold', Value: t.unitsSold },
+        { Metric: 'Total Sales (RM)', Value: Number(t.totalSales.toFixed(2)) },
+        { Metric: 'Total Material Costs (RM)', Value: Number(t.totalCosts.toFixed(2)) },
+        { Metric: 'Net Profit (RM)', Value: Number(t.netProfit.toFixed(2)) },
+        { Metric: 'Current Stock (Units)', Value: t.totalStock }
+      ];
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summaryRows), 'Summary');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(data.biscuits.length ? data.biscuits : [{ id: '', name: '', price: 0 }]), 'Biscuits');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(data.materials.length ? data.materials : [{ id: '', date: '', name: '', qty: 0, unit: '', unitCost: 0, total: 0 }]), 'Materials');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(data.production.length ? data.production : [{ id: '', date: '', biscuitId: '', qty: 0 }]), 'Production');
+
+      const orderRows = data.orders.map(o => ({
+        id: o.id,
+        date: o.date,
+        customer: o.customer,
+        phone: o.phone || '',
+        status: o.status,
+        total: o.total,
+        items_json: JSON.stringify(o.items || [])
+      }));
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(orderRows.length ? orderRows : [{ id: '', date: '', customer: '', phone: '', status: '', total: 0, items_json: '[]' }]), 'Orders');
+
+      const safeName = (data.settings.bizName || 'business').replace(/[^a-z0-9]/gi, '_');
+      XLSX.writeFile(wb, `${safeName}_Records_${todayISO()}.xlsx`);
+    }
+
+    function importFromExcel(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+          if (wb.Sheets['Biscuits']) {
+            data.biscuits = XLSX.utils.sheet_to_json(wb.Sheets['Biscuits']).filter(r => r.id && r.name);
+          }
+          if (wb.Sheets['Materials']) {
+            data.materials = XLSX.utils.sheet_to_json(wb.Sheets['Materials']).filter(r => r.id && r.name);
+          }
+          if (wb.Sheets['Production']) {
+            data.production = XLSX.utils.sheet_to_json(wb.Sheets['Production']).filter(r => r.id && r.biscuitId);
+          }
+          if (wb.Sheets['Orders']) {
+            data.orders = XLSX.utils.sheet_to_json(wb.Sheets['Orders']).filter(r => r.id && r.customer).map(r => ({
+              id: r.id,
+              date: r.date,
+              customer: r.customer,
+              phone: r.phone || '',
+              status: r.status || 'Pending',
+              total: Number(r.total || 0),
+              items: r.items_json ? JSON.parse(r.items_json) : []
+            }));
+          }
+          saveData();
+          alert('Excel data imported successfully!');
+        } catch (err) {
+          alert('Could not read Excel file. Please use a file exported from this website.');
+        }
+        event.target.value = '';
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    // PDF EXPORT
+    function exportToPDF() {
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF();
+      const t = getTotals();
+      doc.setFontSize(18);
+      doc.setTextColor(139, 69, 19);
+      doc.text(data.settings.bizName || 'My Biscuit Business', 14, 18);
+      doc.setFontSize(10);
+      doc.setTextColor(100);
+      doc.text(`Business Summary Report · Generated on ${todayISO()}`, 14, 25);
+
+      doc.autoTable({
+        startY: 32,
+        head: [['Metric', 'Value']],
+        body: [
+          ['Total Units Sold', String(t.unitsSold)],
+          ['Total Sales', fmtRM(t.totalSales)],
+          ['Total Material Costs', fmtRM(t.totalCosts)],
+          ['Net Profit', fmtRM(t.netProfit)],
+          ['Current Stock (Units)', String(t.totalStock)]
+        ],
+        headStyles: { fillColor: [139, 69, 19] }
+      });
+
+      if (data.orders.length) {
+        doc.autoTable({
+          startY: doc.lastAutoTable.finalY + 10,
+          head: [['Order ID', 'Date', 'Customer', 'Status', 'Total']],
+          body: data.orders.map(o => [o.id, o.date, o.customer, o.status, fmtRM(o.total)]),
+          headStyles: { fillColor: [59, 40, 32] }
+        });
+      }
+
+      if (data.materials.length) {
+        doc.autoTable({
+          startY: doc.lastAutoTable.finalY + 10,
+          head: [['Date', 'Material', 'Qty', 'Cost/Unit', 'Total']],
+          body: data.materials.map(m => [m.date, m.name, `${m.qty} ${m.unit}`, fmtRM(m.unitCost), fmtRM(m.total)]),
+          headStyles: { fillColor: [180, 83, 9] }
+        });
+      }
+
+      const safeName = (data.settings.bizName || 'business').replace(/[^a-z0-9]/gi, '_');
+      doc.save(`${safeName}_Summary_${todayISO()}.pdf`);
+    }
+
+    function renderAll() {
+      applyBranding();
+      renderBiscuits();
+      renderMaterials();
+      renderStock();
+      renderOrders();
+      renderDashboard();
+    }
+
+    document.getElementById('prodDate').value = todayISO();
+    renderAll();
+  </script>
+</body>
+</html>
